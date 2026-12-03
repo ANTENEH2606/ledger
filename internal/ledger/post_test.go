@@ -129,7 +129,7 @@ func TestRequestHash(t *testing.T) {
 	// with returns a copy of base after applying a change.
 	with := func(change func(in *PostInput)) PostInput {
 		in := base
-		in.Entries = append([]EntryInput(nil), base.Entries...)
+		in.Entries = append([]EntryInput(nil), base.Entries...) // is the same as in.Entries = slices.Clone(base.Entries)
 		change(&in)
 		return in
 	}
