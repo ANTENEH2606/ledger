@@ -3,11 +3,11 @@ package ledger
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"ledger/internal/db"
@@ -41,7 +41,7 @@ func testEnv(t *testing.T) (*Service, *db.Queries) {
 func newAccount(t *testing.T, q *db.Queries, currency string) db.Account {
 	t.Helper()
 
-	code := fmt.Sprintf("T%d", time.Now().UnixNano())
+	code := "T" + uuid.NewString() // "T" marks test accounts; UUID keeps codes unique
 	a, err := q.CreateAccount(context.Background(), db.CreateAccountParams{
 		Code:           code,
 		Name:           "test account " + code,
@@ -55,8 +55,11 @@ func newAccount(t *testing.T, q *db.Queries, currency string) db.Account {
 	return a
 }
 
+// uniqueKey returns prefix plus a random UUID, e.g. "posts-3f2b8c1e-...".
+// The UUID keeps keys unique across tests, runs, and parallel processes,
+// so repeated runs against the same database never collide.
 func uniqueKey(prefix string) string {
-	return fmt.Sprintf("%s-%d", prefix, time.Now().UnixNano())
+	return prefix + "-" + uuid.NewString()
 }
 
 func TestPostTransaction_Posts(t *testing.T) {
@@ -134,7 +137,7 @@ func TestPostTransaction_UnknownAccount(t *testing.T) {
 		EffectiveDate:  time.Now(),
 		Entries: []EntryInput{
 			{AccountID: cash.ID, Amount: 100},
-			{AccountID: 999999999, Amount: -100},
+			{AccountID: -1, Amount: -100}, // -1 never matches a real account (IDs start at 1); a random positive ID might
 		},
 	})
 	if !errors.Is(err, ErrUnknownAccount) {
